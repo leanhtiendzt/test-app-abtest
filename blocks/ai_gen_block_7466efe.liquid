@@ -1,0 +1,155 @@
+{% doc %}
+  @prompt
+    generate country selector
+{% enddoc %}
+{% assign ai_gen_id = block.id | replace: '_', '' | downcase %}
+
+{% style %}
+  .ai-country-selector-{{ ai_gen_id }} {
+    display: block;
+    width: {{ block.settings.desktop_width_percent }}%;
+    max-width: 100%;
+    color: {{ block.settings.text_color }};
+    font-family: {{ settings.type_body_font.family }}, sans-serif;
+    margin: 10px 0;
+  }
+
+  .ai-country-selector-{{ ai_gen_id }}__form {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .ai-country-selector-{{ ai_gen_id }}__label {
+    font-size: 14px;
+    line-height: 1.4;
+    font-weight: 600;
+    color: {{ block.settings.text_color }};
+  }
+
+  .ai-country-selector-{{ ai_gen_id }}__select-wrap {
+    position: relative;
+    min-width: 220px;
+  }
+
+  .ai-country-selector-{{ ai_gen_id }}__select {
+    appearance: none;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 38px 10px 14px;
+    border: {{ settings.inputs_border_thickness }}px solid {{ block.settings.border_color }};
+    border-radius: {{ settings.inputs_radius }}px;
+    background-color: {{ block.settings.background_color }};
+    color: {{ block.settings.text_color }};
+    font-size: 14px;
+    cursor: pointer;
+    display: block !important; /* Đảm bảo luôn hiển thị */
+  }
+
+  /* Fix lỗi màu chữ option trên một số trình duyệt */
+  .ai-country-selector-{{ ai_gen_id }}__select option {
+    background: {{ block.settings.background_color }};
+    color: #000; 
+  }
+
+  .ai-country-selector-{{ ai_gen_id }}__icon {
+    position: absolute;
+    top: 50%;
+    right: 14px;
+    width: 10px;
+    height: 10px;
+    border-right: 2px solid {{ block.settings.text_color }};
+    border-bottom: 2px solid {{ block.settings.text_color }};
+    transform: translateY(-65%) rotate(45deg);
+    pointer-events: none;
+  }
+
+  .ai-country-selector-{{ ai_gen_id }}__button {
+    min-height: 44px;
+    padding: 10px 18px;
+    border: {{ settings.buttons_border_thickness }}px solid {{ block.settings.button_color }};
+    border-radius: {{ settings.buttons_radius }}px;
+    background-color: {{ block.settings.button_color }};
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @media screen and (max-width: 749px) {
+    .ai-country-selector-{{ ai_gen_id }}__form {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .ai-country-selector-{{ ai_gen_id }}__select-wrap { width: 100%; }
+  }
+{% endstyle %}
+
+{% assign form_id = 'ai-country-form-' | append: ai_gen_id %}
+
+<country-selector-{{ ai_gen_id }} 
+  class="ai-country-selector-{{ ai_gen_id }}" 
+  data-autosubmit="{{ block.settings.autosubmit }}"
+  {{ block.shopify_attributes }}
+>
+  {% form 'localization', id: form_id, class: 'ai-country-selector-{{ ai_gen_id }}__form' %}
+    <label class="ai-country-selector-{{ ai_gen_id }}__label" for="ai-country-select-{{ ai_gen_id }}">
+      {{ block.settings.label }}
+    </label>
+    
+    <div class="ai-country-selector-{{ ai_gen_id }}__select-wrap">
+      <select
+        id="ai-country-select-{{ ai_gen_id }}"
+        class="ai-country-selector-{{ ai_gen_id }}__select"
+        name="country_code"
+      >
+        {% comment %} Vòng lặp thủ công để lấy danh sách quốc gia {% endcomment %}
+        {% for country in localization.available_countries %}
+          <option value="{{ country.iso_code }}" 
+            {% if country.iso_code == localization.country.iso_code %}selected{% endif %}
+          >
+            {{ country.name }} ({{ country.currency.iso_code }} {{ country.currency.symbol }})
+          </option>
+        {% endfor %}
+      </select>
+      <span class="ai-country-selector-{{ ai_gen_id }}__icon" aria-hidden="true"></span>
+    </div>
+
+    <button type="submit" class="ai-country-selector-{{ ai_gen_id }}__button" 
+      {% if block.settings.autosubmit %}style="display: none;"{% endif %}>
+      {{ block.settings.button_label }}
+    </button>
+  {% endform %}
+</country-selector-{{ ai_gen_id }}>
+
+<script>
+  if (!customElements.get('country-selector-{{ ai_gen_id }}')) {
+    customElements.define('country-selector-{{ ai_gen_id }}', class extends HTMLElement {
+      connectedCallback() {
+        this.form = this.querySelector('form');
+        this.select = this.querySelector('select');
+        if (this.dataset.autosubmit === 'true') {
+          this.select.addEventListener('change', () => this.form.submit());
+        }
+      }
+    });
+  }
+</script>
+
+{% schema %}
+{
+  "name": "Country selector",
+  "settings": [
+    { "type": "text", "id": "label", "label": "Label", "default": "Country or region" },
+    { "type": "text", "id": "button_label", "label": "Button label", "default": "Update" },
+    { "type": "checkbox", "id": "autosubmit", "label": "Update automatically", "default": true },
+    { "type": "range", "id": "desktop_width_percent", "label": "Desktop width", "min": 50, "max": 100, "step": 5, "unit": "%", "default": 100 },
+    { "type": "color", "id": "text_color", "label": "Text", "default": "#121212" },
+    { "type": "color", "id": "background_color", "label": "Background", "default": "#FFFFFF" },
+    { "type": "color", "id": "border_color", "label": "Border", "default": "#121212" },
+    { "type": "color", "id": "button_color", "label": "Button", "default": "#121212" }
+  ],
+  "presets": [{ "name": "Country selector" }]
+}
+{% endschema %}
