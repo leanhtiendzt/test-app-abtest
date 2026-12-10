@@ -1,0 +1,196 @@
+{% render 'cutoff-data-prod' %}
+{% render 'cutoff-data-staging' %}
+
+<script>
+  (function () {
+    function convertTimeCutOff(date) {
+      var newDate = new Date(date);
+      var nameMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      return [newDate.getDate(), nameMonths[newDate.getMonth()]];
+    }
+
+    function readCutoffJson(id) {
+      try {
+        var el = document.getElementById(id);
+        return el ? JSON.parse(el.textContent) : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    const CUTOFF_METAFIELD_PROD = readCutoffJson('cutoff-data-prod');
+    const CUTOFF_METAFIELD_STAGING = readCutoffJson('cutoff-data-staging');
+    const urlParams = new URLSearchParams(window.location.search);
+    const CUTOFF_PREVIEW_PARAM = urlParams.get('preview-cutoff');
+    const CUTOFF_REMOTE_CONFIG =
+      CUTOFF_PREVIEW_PARAM === 'staging' && CUTOFF_METAFIELD_STAGING
+        ? CUTOFF_METAFIELD_STAGING
+        : CUTOFF_METAFIELD_PROD;
+
+    const formatRemoteCutoffDate = (dateStr, timeStr = '23:59') => {
+      if (!dateStr) return null;
+      return `${String(dateStr).replace(/-/g, '/')} ${timeStr}`;
+    };
+
+    const CUTOFF_YEAR = 2026;
+    const dec = (day) => `Dec ${day} ${CUTOFF_YEAR}, 23:59`;
+    const cutoff = (productLines, us, expressUS, gb, intl, other) => ({
+      productLines,
+      dateUS: dec(us),
+      ...(expressUS ? { dateExpressUS: dec(expressUS) } : {}),
+      dateGB: dec(gb),
+      dateAU: dec(intl),
+      dateCA: dec(intl),
+      dateEU: dec(intl),
+      dateOther: dec(other),
+    });
+
+    var fallbackListCollectionsAndDate = [
+      cutoff('Mug', 15, null, 13, 10, 5),
+      cutoff('Leather Journal', 10, 12, 13, 10, 5),
+      cutoff('Other', 7, null, 10, 7, 2),
+    ];
+
+    var listCollectionsAndDate =
+      CUTOFF_REMOTE_CONFIG && Array.isArray(CUTOFF_REMOTE_CONFIG.items) && CUTOFF_REMOTE_CONFIG.items.length > 0
+        ? CUTOFF_REMOTE_CONFIG.items.map(function (item) {
+            var cutoffTime = (CUTOFF_REMOTE_CONFIG.campaign && CUTOFF_REMOTE_CONFIG.campaign.cutoff_time) || '23:59';
+            return {
+              productLines: item.productLines,
+              dateUS: formatRemoteCutoffDate(item.us, cutoffTime),
+              ...(item.expressUS ? { dateExpressUS: formatRemoteCutoffDate(item.expressUS, cutoffTime) } : {}),
+              dateGB: formatRemoteCutoffDate(item.gb, cutoffTime),
+              dateAU: formatRemoteCutoffDate(item.intl, cutoffTime),
+              dateCA: formatRemoteCutoffDate(item.intl, cutoffTime),
+              dateEU: formatRemoteCutoffDate(item.intl, cutoffTime),
+              dateOther: formatRemoteCutoffDate(item.other, cutoffTime),
+            };
+          })
+        : fallbackListCollectionsAndDate;
+
+    function updateNotice(message, isGreen = false) {
+      var trEl = document.querySelector('.cut-off-notice__highlight');
+      if (trEl) trEl.innerHTML = message;
+      var bco = document.querySelector('.box-cut-off');
+      if (bco) {
+        if (isGreen) bco.classList.add('text--green');
+        else bco.classList.remove('text--green');
+        bco.classList.remove('hidden');
+      }
+    }
+
+    function showDateCutOff(codeCountry, itemDate) {
+      const productCutOff = document.querySelector('.product-cutoff');
+      if (!productCutOff) return;
+
+      var dateCutOff;
+      var isExpressUS = false;
+      if (codeCountry == 'US') {
+        if (itemDate.dateExpressUS) {
+          dateCutOff = itemDate.dateExpressUS;
+          isExpressUS = true;
+        } else {
+          dateCutOff = itemDate.dateUS;
+        }
+      } else if (codeCountry == 'AU' && itemDate.dateAU) {
+        dateCutOff = itemDate.dateAU;
+      } else if (codeCountry == 'GB' && itemDate.dateGB) {
+        dateCutOff = itemDate.dateGB;
+      } else if (codeCountry == 'EU' && itemDate.dateEU) {
+        dateCutOff = itemDate.dateEU;
+      } else if (codeCountry == 'CA' && itemDate.dateCA) {
+        dateCutOff = itemDate.dateCA;
+      } else {
+        dateCutOff = itemDate.dateOther;
+      }
+
+      var currentDate = new Date().getTime();
+      var dateCutOffTime = new Date(dateCutOff).getTime();
+      var dayCutOff = convertTimeCutOff(dateCutOff)[0];
+      var monthCutOff = convertTimeCutOff(dateCutOff)[1];
+
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none" style="flex-shrink:0"><path d="M10 1.66699C14.6024 1.66699 18.333 5.39763 18.333 10C18.333 14.6024 14.6024 18.333 10 18.333C5.39763 18.333 1.66699 14.6024 1.66699 10C1.66699 5.39763 5.39763 1.66699 10 1.66699ZM10.9414 8.45312C10.6451 8.25769 10.0896 8.19823 9.75488 8.23926C9.21214 8.28258 8.68071 8.42886 8.1709 8.61523C8.06993 8.6521 7.90661 8.69359 7.83691 8.77832C7.78412 8.84425 7.67266 9.41607 7.68555 9.50293C7.69089 9.53793 7.70528 9.56662 7.73438 9.58789C7.79351 9.63078 7.87906 9.62636 7.94727 9.61426C8.28368 9.5544 8.72826 9.35762 9.04492 9.57715C9.1059 9.6195 9.13322 9.66363 9.14551 9.73633C9.19966 10.0589 9.00771 10.5356 8.91309 10.8525C8.86121 11.0264 8.81675 11.2028 8.7666 11.377C8.55207 12.122 8.15503 13.4862 8.43555 14.2266C8.5099 14.4224 8.63959 14.5656 8.80762 14.6865C9.24146 14.9988 9.73385 15.1337 10.2646 15.1113C10.7573 15.0881 11.2801 14.9058 11.7402 14.7354C11.8326 14.7011 11.9958 14.6591 12.0635 14.585C12.1342 14.5069 12.2996 13.9659 12.2939 13.8574C12.2917 13.8195 12.2799 13.7818 12.251 13.7559C12.2069 13.7164 12.1424 13.7113 12.0859 13.7158C11.966 13.7256 11.8354 13.7761 11.7188 13.8076C11.4843 13.8709 11.1043 13.9433 10.8994 13.7734C10.8728 13.7513 10.8479 13.7245 10.8242 13.6992C10.72 13.3063 10.8695 12.8251 10.9434 12.4326C11.1707 11.2246 12.3196 9.36247 10.9414 8.45312ZM10.916 4.88965C10.186 4.93258 9.62999 5.56114 9.67578 6.29102C9.72198 7.02081 10.3524 7.5744 11.082 7.52539C11.8072 7.47638 12.357 6.85031 12.3115 6.125C12.2657 5.39966 11.6416 4.84727 10.916 4.88965Z" fill="#36887E"/></svg>`;
+
+      const campaignCfg = (CUTOFF_REMOTE_CONFIG && CUTOFF_REMOTE_CONFIG.campaign) || {};
+      const holidayName = campaignCfg.holiday_name || 'Christmas';
+      const formatCutoffMessage = (template, dateHtml, fastLabelHtml = '') =>
+        template
+          .replace(/\{date\}/g, dateHtml)
+          .replace(/\{holiday\}/g, holidayName)
+          .replace(/\{fast_label\}/g, fastLabelHtml);
+
+      if (currentDate < dateCutOffTime) {
+        const dateHtml = `<strong>${monthCutOff} ${dayCutOff}</strong>`;
+        if (isExpressUS) {
+          const fastLabel = window.__fastShippingLabel || 'Priority Shipping';
+          const fastLabelHtml = `<span class="cutoff-fast-label">${fastLabel}</span>`;
+          const tpl =
+            campaignCfg.msg_before_express ||
+            'Orders placed by {date} with {fast_label} will be delivered before {holiday}';
+          updateNotice(`${svg}<span>${formatCutoffMessage(tpl, dateHtml, fastLabelHtml)}</span>`, true);
+        } else {
+          const tpl = campaignCfg.msg_before || 'Orders placed by {date} will be delivered before {holiday}';
+          updateNotice(`${svg}<span>${formatCutoffMessage(tpl, dateHtml)}</span>`, true);
+        }
+      } else {
+        if (isExpressUS && itemDate.dateUS) {
+          dayCutOff = convertTimeCutOff(itemDate.dateUS)[0];
+          monthCutOff = convertTimeCutOff(itemDate.dateUS)[1];
+        }
+        const dateHtml = `<strong>${monthCutOff} ${dayCutOff}</strong>`;
+        const tpl = campaignCfg.msg_after || 'Orders placed after {date} may not be delivered by {holiday}';
+        updateNotice(`${svg}<span>${formatCutoffMessage(tpl, dateHtml)}</span>`);
+      }
+    }
+
+    function loadDateCutOff(codeCountryParam) {
+      if (CUTOFF_REMOTE_CONFIG && CUTOFF_REMOTE_CONFIG.campaign && CUTOFF_REMOTE_CONFIG.campaign.is_active === false) {
+        var bcoDisabled = document.querySelector('.box-cut-off');
+        if (bcoDisabled) bcoDisabled.classList.add('hidden');
+        return;
+      }
+
+      const arrCodeCountriesEU = [
+        'AT','AL','AD','BY','BE','BA','BG','HR','CY','CZ','DK','EE','FI','FR','DE','GR',
+        'HU','IS','IE','IT','XK','LV','LI','LT','LU','MK','MT','MD','MC','ME','NL','NO',
+        'PL','PT','RO','RU','SM','RS','SK','SI','ES','SE','CH','TR','UA','VA'
+      ];
+
+      // Cho phép override nhanh qua ?country=US|GB|AU|CA|DE... để test
+      var rawCountry = (urlParams.get('country') || codeCountryParam || 'US').toUpperCase();
+      var codeCountryUser = arrCodeCountriesEU.includes(rawCountry) ? 'EU' : rawCountry;
+
+      var typeProduct = ((document.querySelector('.product-base') || {}).textContent || '').trim();
+      var tagProduct = ((document.querySelector('.product-tags') || {}).textContent || '').trim();
+      var vendorProduct = ((document.querySelector('.product-vendor') || {}).textContent || '').trim();
+
+      if (typeProduct.includes('AMZ') || vendorProduct.includes('AMZ')) {
+        var bcoEl = document.querySelector('.box-cut-off');
+        if (bcoEl) bcoEl.classList.add('hidden');
+        return;
+      }
+
+      var cutoffDate = listCollectionsAndDate.find(
+        (itemDate) => itemDate.productLines == typeProduct || itemDate.productLines == tagProduct
+      );
+      if (!cutoffDate) {
+        cutoffDate = listCollectionsAndDate.find((item) => item.productLines === 'Other');
+      }
+
+      console.log('[Cutoff Test]', {
+        source: CUTOFF_REMOTE_CONFIG ? (CUTOFF_PREVIEW_PARAM === 'staging' ? 'staging_metafield' : 'prod_metafield') : 'fallback',
+        country: codeCountryUser,
+        typeProduct,
+        matched: cutoffDate,
+      });
+
+      if (cutoffDate) {
+        showDateCutOff(codeCountryUser, cutoffDate);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+      loadDateCutOff('{{ localization.country.iso_code }}');
+    });
+  })();
+</script>

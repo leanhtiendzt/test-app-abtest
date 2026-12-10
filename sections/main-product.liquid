@@ -312,6 +312,12 @@
               {% render 'product-variant-picker', product: product, block: block, product_form_id: product_form_id %}
             {%- when 'buy_buttons' -%}
               {%- render 'buy-buttons', block: block, product: product, product_form_id: product_form_id, section_id: section.id, show_pickup_availability: true -%}
+              <div class="product-cutoff hidden">Christmas</div>
+              <div class="product-base hidden">{{ product.metafields.custom.product_base.value | default: product.metafields.custom.product_base | default: product.type }}</div>
+              <div class="product-vendor hidden">{{ product.vendor }}</div>
+              <div class="box-cut-off hidden" style="margin: 12px 0; padding: 10px 12px; border-radius: 8px; background: #f3faf9; border: 1px solid #cce7e3; font-size: 14px;">
+                <span class="cut-off-notice__highlight" style="display: flex; align-items: center; gap: 8px;"></span>
+              </div>
             {%- when 'rating' -%}
               {%- if product.metafields.reviews.rating.value != blank -%}
                 {% liquid

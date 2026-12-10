@@ -1,0 +1,2 @@
+is_active,holiday_name,cutoff_time,msg_before,msg_before_express,msg_after
+TRUE,Christmas,23:59,Orders placed by {date} will be delivered before {holiday},Orders placed by {date} with {fast_label} will be delivered before {holiday},Orders placed after {date} may not be delivered by {holiday}

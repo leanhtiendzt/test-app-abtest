@@ -1,0 +1,72 @@
+name: Sync Cutoff Dates from Google Sheets to Theme
+
+on:
+  repository_dispatch:
+    types: [sync-cutoff]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment (manual test with payload_json)'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+      payload_json:
+        description: 'Optional raw JSON payload (for manual testing)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Write payload file
+        env:
+          DISPATCH_PAYLOAD: ${{ toJson(github.event.client_payload) }}
+          MANUAL_PAYLOAD: ${{ github.event.inputs.payload_json }}
+          MANUAL_ENV: ${{ github.event.inputs.environment }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const dispatchRaw = process.env.DISPATCH_PAYLOAD;
+            const manualRaw = process.env.MANUAL_PAYLOAD;
+            let payload;
+            if (manualRaw && manualRaw.trim()) {
+              payload = JSON.parse(manualRaw);
+              payload.environment = payload.environment || process.env.MANUAL_ENV || "staging";
+            } else {
+              payload = JSON.parse(dispatchRaw || "{}");
+            }
+            fs.writeFileSync("/tmp/cutoff-payload.json", JSON.stringify(payload));
+          '
+
+      - name: Generate Cutoff Snippet
+        env:
+          LARK_WEBHOOK_URL: ${{ secrets.LARK_WEBHOOK_URL }}
+          PAYLOAD_FILE: /tmp/cutoff-payload.json
+        run: node scripts/sync-cutoff.mjs
+
+      - name: Commit and Push updated snippet
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add snippets/cutoff-data-prod.liquid snippets/cutoff-data-staging.liquid
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "chore(cutoff): sync shipping cutoff data [skip ci]"
+            git push
+          fi
